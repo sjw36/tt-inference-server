@@ -350,7 +350,9 @@ deepseek_v41_flash_impl = ImplSpec(
     impl_id="deepseek_v41_flash",
     impl_name="deepseek-v41-flash",
     repo_url="https://github.com/tenstorrent/tt-metal",
-    code_path="<FILL IN>",  # [TBD — Partner] path to the contributed tt-metal impl
+    # the V4.1 implementation of branch mvasilijevic/deepseek-v41-prefill with the
+    # bringup's carried patches; tt/v41/generator_vllm.py is the served entry point
+    code_path="models/demos/deepseek_v3_d_p",
 )
 whisper_impl = ImplSpec(
     impl_id="whisper",
