@@ -382,15 +382,15 @@ templates:
       # docs/rfp/m0-target-convention.md.
       perf_targets_map:
         functional: 1.0
-      # Bringup state, not the
-      # M0 configuration (32 concurrent requests at the native 1M context, a
-      # 33,554,432-token pool): the generator keeps one state and one pair of
-      # decode captures per request slot, each sized to max_context, so the
-      # slots and the context are what the current implementation serves:
-      # two slots, 16K context (the graded c1 points up to isl 8192 + osl 128).
-      # Raise both with the implementation; the graded points above 8192 and
-      # the c32 points are not servable until then.
-      max_concurrency: 2
+      # Bringup state (see the bringup's), not the M0
+      # configuration (32 concurrent requests at the native 1M context, a
+      # 33,554,432-token pool): the generator decodes every request slot in
+      # one batched step (the slots' caches pooled per mesh row, 4 slots a
+      # row), so 32 slots at 16K context are what the current implementation
+      # serves (the graded c1 and c32 points up to isl 8192 + osl 128). Raise
+      # the context with the implementation; the graded points above 8192
+      # are not servable until then.
+      max_concurrency: 32
       # 3 * 5120: a multiple of the prefill chunk, within the decode step's
       # 16,384-row candidate budget, above the c1 points' isl 8192 + osl 128
       max_context: 15360
@@ -415,6 +415,9 @@ templates:
         TT_V41_CHECKPOINT: "/data/huggingface/hub/models--deepseek-ai--DeepSeek-V4.1-Flash/snapshots/dba1be0a40aa45a94ad051997016db3960a90277"
         TT_V41_WEIGHT_CACHE: "/data2/v41-ttnn-cache"
         TT_V41_ENGRAM_MMAP: "0"
+        # Prefill states (traced per state and prompt length): requests
+        # prefill through them into their decode slot.
+        TT_V41_PREFILL_SLOTS: "2"
         # 5120, not 8192: a chunk is padded to its full size and the device
         # time of a mostly padded chunk exceeds a full one's
         # time, so the c1 points up to isl 4096 run in one
