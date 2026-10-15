@@ -384,20 +384,23 @@ templates:
         functional: 1.0
       # Bringup state (see the bringup's), not the M0
       # configuration (32 concurrent requests at the native 1M context, a
-      # 33,554,432-token pool): the generator decodes every request slot in
-      # one batched step (the slots' caches pooled per mesh row, 4 slots a
-      # row), so 32 slots at 16K context are what the current implementation
-      # serves (the graded c1 and c32 points up to isl 8192 + osl 128). Raise
-      # the context with the implementation; the graded points above 8192
-      # are not servable until then.
-      max_concurrency: 32
-      # 3 * 5120: a multiple of the prefill chunk, within the decode step's
-      # 16,384-row candidate budget, above the c1 points' isl 8192 + osl 128
-      max_context: 15360
+      # 33,554,432-token pool). The generator decodes every request slot in
+      # one batched step with the slots' caches pooled per mesh row; at the
+      # native context a slot's pool is 3.8 GB a chip, and two 1M prefill
+      # states 5.7 GB beside the 12.8 GB model, so 8 slots (one a row) are
+      # what fits with the context: the c1 points. The c32 points up to isl
+      # 8192 were measured with 32 slots at 15,360 of context;
+      # serving them at the native context needs the prefill states and the
+      # pool to share memory (the next design step).
+      max_concurrency: 8
+      # The native context: 1024 * 1024, rounded up to the 5,120 chunk by
+      # the generator (1,049,600 rows); the 1,048,448 + 128 of point 11 fit
+      # below its last 32 rows.
+      max_context: 1048576
       # Every slot holds a full context (the pool is per slot, not a shared
-      # token budget); without this the benchmark caps the c32 points to the
-      # concurrency that fits one context.
-      max_tokens_all_users_override: 491520  # 32 * 15360
+      # token budget); without this the benchmark caps the concurrency to
+      # what fits one context.
+      max_tokens_all_users_override: 8388608  # 8 * 1048576
       default_impl: true
       # Health-wait budget: the model build reads the two 123 GB Engram tables
       # into host RAM, 10 to 15 minutes from the NVMe when the page cache is
