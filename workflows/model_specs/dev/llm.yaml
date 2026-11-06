@@ -367,348 +367,43 @@ templates:
   impl: deepseek_v41_flash
   inference_engine: VLLM
   device_model_specs:
-    - device: BLACKHOLE_GALAXY  # M0 target: 32x P150, 4x8 2D torus (RFP D.1/D.2)
-      # Milestone-0 graded bar. ONE tier holding the published absolute target
-      # verbatim (perf_targets_map value 1.0), not the default
-      # functional 0.10 / complete 0.50 / target 1.0 ladder — the RFP states one
-      # number per point (Appendix B.2), so three bars in code would invite a
-      # Partner to look for two they cannot find.
-      #
-      # The tier name and `status` below MUST stay in step:
-      # ModelStatusTypes.required_target_tiers matches on tier NAME, and
-      # FUNCTIONAL enforces exactly ["functional"]. Renaming this tier to
-      # "target" while leaving status FUNCTIONAL computes the bar, reports it,
-      # and then ignores it — the gate goes silently inert. See
-      # docs/rfp/m0-target-convention.md.
+    - device: BLACKHOLE_GALAXY  # the PP=4 mapping
       perf_targets_map:
         functional: 1.0
-      # Bringup state (see the bringup's), not the M0
-      # configuration (32 concurrent requests at the native 1M context, a
-      # 33,554,432-token pool). The generator decodes every request slot in
-      # one batched step with the slots' caches pooled per mesh row; at the
-      # native context a slot's pool is 3.8 GB a chip, and two 1M prefill
-      # states 5.7 GB beside the 12.8 GB model, so 8 slots (one a row) are
-      # what fits with the context: the c1 points. The c32 points up to isl
-      # 8192 were measured with 32 slots at 15,360 of context;
-      # serving them at the native context needs the prefill states and the
-      # pool to share memory (the next design step).
       max_concurrency: 32
-      # The native context plus one 5,120 chunk: vLLM admits a request only
-      # if prompt + max_tokens <= max_model_len, and point 11's prompt is
-      # isl 1,048,448 plus the 4 tokens the chat template adds, so at exactly
-      # 1,048,576 the 128 output tokens do not fit (32
-      # of 32 requests rejected with 400). The generator rounds to the chunk
-      # (1,053,696 rows) and keeps 32 rows below it for the step. vLLM
-      # refuses a max_model_len above the config's max_position_embeddings
-      # (1,048,576) unless VLLM_ALLOW_LONG_MAX_MODEL_LEN is set (below): the
-      # positions past it are the template's 4 tokens and the 128 outputs,
-      # within the generator's RoPE tables (rounded to the chunk).
-      max_context: 1053696
-      # Every slot holds a full context (the pool is per slot, not a shared
-      # token budget); without this the benchmark caps the concurrency to
-      # what fits one context.
-      max_tokens_all_users_override: 33718272  # 32 * 1053696
+      # PP=4 serves the validate phase's graded points (8,192 / 128 / c1 and
+      # 1,024 / 128 / c32), not the 1M context: one 5,120-row chunk a stage
+      # call, two chunks of context. The full max_context comes later.
+      max_context: 10240
+      max_tokens_all_users_override: 327680  # 32 * 10240
       default_impl: true
-      # Health-wait budget: the model build reads the two 123 GB Engram tables
-      # into host RAM, 10 to 15 minutes from the NVMe when the page cache is
-      # cold, plus the warm-up captures.
       tensor_cache_timeout: 3600.0
       env_vars:
-        # Fixed 4x8 2D torus mesh graph descriptor (RFP D.2). Not a partner choice.
-        TT_MESH_GRAPH_DESC_PATH: "${TT_METAL_HOME}/tt_metal/fabric/mesh_graph_descriptors/single_bh_galaxy_torus_xy_graph_descriptor.textproto"
-        # Logical mesh (RFP D.3): SP8 x TP4, the production layout of the V4.1
-        # implementation (its torus-xy-8x4 CI leg).
-        MESH_DEVICE: "(8,4)"
-        # The V4.1 implementation's inputs: the pinned checkpoint snapshot (its
-        # weights.resolve_checkpoint checks the index blob against the pinned
-        # revision), the device weight cache (expert tensors converted once per
-        # mesh shape), the Engram tables resident in host RAM (246 GB and
-        # about 7 minutes of table reads at start; mapped from disk the
-        # per-request row gather page-faults for 0.3 to 1.4 s,
-        # measured), the prefill chunk.
+        # The (4,8) RELAXED mesh, Linear collectives.
+        TT_MESH_GRAPH_DESC_PATH: "${TT_METAL_HOME}/tt_metal/fabric/mesh_graph_descriptors/single_bh_galaxy_mesh_graph_descriptor.textproto"
+        MESH_DEVICE: "(4,8)"
+        # The generator: tt/v41/generator_vllm_pp4.DeepseekV41PP4ForCausalLM, registered for the
+        # model's architecture by the plugin's EXTRA_MODELS_DIR (vllm_metadata.json there).
+        EXTRA_MODELS_DIR: "/home/ttuser/src/pp4/extra-models"
         TT_V41_CHECKPOINT: "/data/huggingface/hub/models--deepseek-ai--DeepSeek-V4.1-Flash/snapshots/dba1be0a40aa45a94ad051997016db3960a90277"
         TT_V41_WEIGHT_CACHE: "/data2/v41-ttnn-cache"
-        # Routed experts in bfp4 (half the weight bytes: the decode step's
-        # busiest chip reads half as much, 13 GB of DRAM a chip instead of 22;
-        # measured).
-        TT_V41_EXPERT_DTYPE: "bfp4"
-        TT_V41_ENGRAM_MMAP: "0"
-        # After the build the generator drops the weight cache's page cache
-        # (posix_fadvise) and swaps the resident Engram tables back in: the
-        # layers' weight files pushed 7 GB of one table into swap, 5 to 6 ms a
-        # row gather on 13 % of the steps and a 4 s TTFT on one request
-        # before: served, inputs_s 3.9 -> 2.9 ms, point 1's
-        # TTFT 236 -> 211 ms, no stall.
-        TT_V41_UNSWAP: "1"
-        # Prefill states: requests prefill through them into their decode
-        # slot. One: under the plugin's prefill-first scheduling one request
-        # prefills at a time, and the generic prefill captures (below), the
-        # join captures and the state's caches are per state (2.2 GB and
-        # ~350 MB of trace region each at 1M).
-        TT_V41_PREFILL_SLOTS: "1"
-        # Position-generic traced prefill chunks: one
-        # capture per score-width bucket per state at warm-up, replayed for
-        # every chunk but the last of any prompt longer than one chunk (the
-        # eager chunk ran 1.45 s, the traced one 0.20 s at 1M history).
-        TT_V41_PREFILL_GENERIC: "1"
-        # 5120, not 8192: a chunk is padded to its full size and the device
-        # time of a mostly padded chunk exceeds a full one's
-        # time, so the c1 points up to isl 4096 run in one
-        # 5,120-row chunk and isl 8192 in two.
-        # 10,240 (the fused-prefill branch): the
-        # per-chunk items (the collectives' floors, the ~500 layout and elementwise
-        # ops, the index term's per-chunk part) halve per token: -9 % of prefill
-        # device time per token at 16K and from 128K up, -5 % at 64K (6.4 chunks
-        # round to 7), -1 % at 32K. Prompts up to 5,120 tokens keep the 5,120-row
-        # geometry below (TT_V41_SHORT_CHUNK), so the one-chunk points do not
-        # pay the larger chunk's padded rows.
-        TT_V41_CHUNK: "10240"
-        # Prompt lengths whose prefill is captured per slot at warm-up and
-        # replayed: the four registered c1 points, each
-        # isl plus the 4 tokens the chat template adds. Any other length runs
-        # eagerly; keep this list in step with the points and the template.
-        TT_V41_TRACE_PREFILL_LENGTHS: "1028,2052,4100,8196,16388,32772,65540,131076,262148,524292,1048452"
-        # A second prefill geometry for the short prompts:
-        # a 2,048-row chunk (the smallest multiple of 32 x SP x TP that holds
-        # isl 1,024 plus the template's 4 tokens) with its own prefill state,
-        # MoE padding configs and per-length captures, which a listed prompt
-        # length that fits it replays instead of the 5,120-row chunk: 1,028
-        # rows 229 -> 160 ms of device, the decode tokens the same.
-        # 5,120 beside 2,048: the former full chunk as a second short
-        # geometry, so a prompt of 2,049 to 5,120 tokens (the 4K points) prefills
-        # in one 5,120-row chunk as before instead of a 10,240-row one.
-        TT_V41_SHORT_CHUNK: "2048,5120"
-        # A generic prefill chunk builds each index mask once per ratio and
-        # score width, row-major, shared by its index sources, which add it to
-        # the score kernel's row-major output directly and read a tiled twin
-        # of the index-K cache: the 1M-bucket chunk's
-        # kernel time -14 % on the profiled layers, the output bit for bit the
-        # same.
-        TT_V41_PREFILL_MASK_ONCE: "1"
-        # Compressed-KV rows in the checkpoint's own fp8 format (528 B a row,
-        # against 1,024 in bf16): 1.6x less cache memory per context token on
-        # every chip.
-        TT_V41_KV_FORMAT: "scaled_fp8"
-        # The decode step's gate selection and routing setup on the 32-row
-        # tile (router_select, route_offsets on one all-gathered index tile)
-        # and the MoE tail on 80 cores:
-        # 154 -> 140 ms a step at the 1M pool, soaked there.
-        V41_DECODE_ROUTING: "1"
-        V41_DECODE_TAIL: "1"
-        # The single-query scorer of the four densely scored index sources:
-        # one user's query against the visible prefix of its own keys, the
-        # bound read on device, the keys split over the cores and the top-k
-        # merged: 140 -> 97 ms a step at the 1M pool,
-        # soaked there; unchanged at the small pools.
-        V41_DECODE_SINGLE_QUERY: "1"
-        # The decode step's host inputs packed into four uploads, the RoPE
-        # rows from host tables by position and the Engram rows gathered for
-        # the live chips only: the step wall 87 -> 73
-        # ms at an unchanged device time in the generator test; the output
-        # bit for bit the same. Further, the integer, sampler
-        # and RoPE rows are one uint32 host tensor of one page per rank
-        # ("one": one host shard set and one copy a step instead of three
-        # mesh-mapped from_torch and three copies, the 14-page integer tensor
-        # 1.66 ms of them; bit for bit), the device sync between the staging
-        # and the replay is dropped (the one command queue orders them) and
-        # c1_select writes a persistent weight tile (-0.5 ms, bit for
-        # bit).
-        V41_DECODE_HOST_INPUTS: "one"
-        V41_DECODE_REPLAY_SYNC: "0"
-        V41_DECODE_C1_SELECT: "persist"
-        V41_DECODE_C1_FFN: "matvec"
-        # The mHC Sinkhorn lane-wise on the SFPU: the
-        # op 52 -> 18.5 us, twice a layer; comb nearer the reference.
-        V41_MHC_SINKHORN_SFPU: "1"
-        # The decode shared expert's partial summed before the MoE tail's TP
-        # reduce-scatter instead of reduce-scattered on its own, and that
-        # reduce-scatter on reduce_scatter_minimal_async:
-        # with the Sinkhorn above the 40-layer batched step 77.4 -> 73.4 ms
-        # of device at c32, 62.6 -> 59.1 at c1, 2,000 replays soaked.
-        V41_SHARED_IN_FFN: "rs"
-        V41_DECODE_TAIL_RS: "minimal"
-        # The one-live-row decode step on its own capture, the MoEs on that
-        # row broadcast to every chip (the shared expert
-        # taken from the tail): served, the one-row step 74.9 ->
-        # 71.1 ms of device, tput_user +4.6 % at points 1, 5, 8; the replay
-        # state, production-order L1 and generator gates unchanged.
-        V41_DECODE_C1_MOE: "1"
-        # The decode step's sublayer norms on a core grid instead of the
-        # interleaved ops' one core: served, the one-row
-        # step 71.2 -> 67.0 ms of device, tput_user +5.3 to +6.3 % at points
-        # 1, 5, 8, TTFT unchanged; the replay-state, production-order L1 and
-        # generator gates as before.
-        V41_DECODE_NORM: "sharded"
-        # The one-live-row capture selects index rows for the live user alone
-        # served: the one-row step 67.0 -> 56.8 ms of
-        # device, tput_user +15 % at points 1, 5, 8 (0.504x of the target),
-        # TTFT unchanged; the three state gates as before.
-        V41_DECODE_C1_INDEX: "1"
-        # Three exact-or-ulp-level decode changes served together
-        # below: the c1 MoE's shared expert split over the 32
-        # chips (-0.5 ms, 1 to 2 bf16 ulps), the mHC site's TP sum as
-        # one gather and a sum (-0.4 ms, bit for bit) and the output
-        # projection's head concat folded into the QDQ (-1.1 ms, bit
-        # for bit): served, the one-row step 56.8 -> 54.6 ms of device,
-        # tput_user 14.66 -> 15.16 / 15.01 / 15.04 at points 1, 5, 8 (0.52x),
-        # TTFT unchanged; the three state gates as before.
-        V41_DECODE_C1_SHARED: "split"
-        V41_MHC_TP_SUM: "gather"
-        V41_DECODE_CONCAT: "qdq"
-        # The decode SDPA on the chip's own 16 heads padded with zero heads
-        # instead of the queries all-gathered over TP and all 64 heads on
-        # every chip (-3.8 ms, bit for bit), and the decode tile's
-        # mHC projection without its L1 weight copy and its rsqrt op
-        # (-0.4 ms, bit for bit): served, the one-row step 53.3 ->
-        # 49.2 ms of device, tput_user 15.9 / 16.0 / 15.7 -> 17.1 / 17.2 /
-        # 17.1 at points 1, 5, 8 (0.59x); the three state gates as before
-        # Since then the one-live-row capture runs the
-        # flash-decode SDPA program (the live rows' keys in
-        # units of 32 over the grid, a log-sum-exp merge per output tile,
-        # the partials exchanged through the merge cores' L1; PCC 0.9998
-        # against the local path on every live-row pattern): the c1 chain
-        # 102 -> 73 us a layer, the one-row step 49.2 -> 48.0 ms of device,
-        # tput_user 17.2 -> 17.6 at points 1, 5, 8 (0.61x); the three state
-        # gates as before. The 32-row capture keeps the local path.
-        V41_DECODE_SDPA: "flash"
-        V41_MHC_PROJ_W: "dram"
-        V41_MHC_RSQRT: "fused"
-        # the decode step's host copies in one dispatch round (bit for
-        # bit): served, the staging 2.7 -> 2.2 ms a step, the period 59.0 ->
-        # 58.5, tput_user 17.1 -> 17.2 to 17.3 at points 1, 5, 8
-        V41_DECODE_STAGE_BATCH: "1"
-        # that one round's per-device writes on the calling thread instead of
-        # the 32 dispatch workers, whose wake-up after the device wait cost
-        # the round ~2 ms served (bit for bit): served,
-        # the staging 2.2 -> 0.7 ms a step, the period 58.5 -> 56.8,
-        # tput_user 17.3 -> 17.8 at points 1, 5, 8
-        TT_METAL_MESH_WRITE_INLINE: "1"
-        # Speculative decode (the speculative-decode branch
-        # and): the decode step is the verify decoder with the
-        # checkpoint's DSpark drafter in its capture; a request's step
-        # verifies TT_V41_SPEC drafts and the round's accepted tokens are
-        # handed to the plugin through its ragged contract (the
-        # speculative-config below, K + 1 tokens a step). A sampling request
-        # (the benchmark's: temperature 1, no top_k, top_p 1) draws the served
-        # sampler on every verify row and accepts while the draw equals the
-        # next draft (match rule): the committed stream has
-        # the same law as plain serving. TT_V41_SPEC_GREEDY_ALL=1 (the
-        # timing smokes) verified every request greedily instead.
-        TT_V41_SPEC: "3"
-        # The drafter keeps a ring per slot, so every
-        # request speculates: a step of one live slot is the fused c1 round,
-        # a step of several runs every slot of the pool as a block of 1 + K
-        # rows and one standalone draft call for the four slots of every mesh
-        # row (the served c32 round; one ring set could not
-        # serve: one request a mesh, the others plain).
-        TT_V41_SPEC_RINGS: "slot"
-        # Deferred final chunks (the simultaneous-prefill branch,
-        # composed with the round):
-        # every request's bulk prefill is joined into its decode slot and
-        # parked, the cohort's final chunks run back to back once the wave's
-        # bulk is done (each restored from its slot into the prefill state),
-        # so a request's decode window holds the other requests' finals, not
-        # their whole prefills (problem). Served on the plain tree
-        # alone: c32 mean TPOT 0.76x at 8K and 0.12x at 128K of the
-        # serial path's, flat within 1.13x, the same delivered tokens/s,
-        # mean TTFT up to the wave time (0.77x and 0.85x of target), p99
-        # unchanged. The scheduler flag and the generator flag must agree
-        # (the EngineCore refuses to start otherwise); the restore is
-        # captured per slot and width bucket up to 128K (~90 MB of trace
-        # region at 32 slots), eager at the wider buckets. "hold"
-        # means no admission while a cohort decodes, so the
-        # replacements of the requests that finish first wait for the
-        # cohort and prefill together; under "1" their bulks ran between
-        # the stragglers' decode steps and filled their windows.
-        TT_SCHED_DEFER_FINAL: "hold"
-        # The cohort's first tokens from one decode step:
-        # a multi-chunk request's bulk runs to n - 1
-        # tokens and is joined by the stock path (no park, no restore: the
-        # generator's TT_V41_DEFER_FINAL and the restore captures are off),
-        # and the cohort's parked requests take their first token from one
-        # 32-row round instead of a final chunk each, so the 32 first tokens
-        # come out together and no decode window holds another request's
-        # final (9 to 27 s of finals a cohort at the c32 points).
-        TT_SCHED_FINAL_STEP: "1"
-        # Under the final step a stepped prompt reaches the generator as
-        # n - 1 tokens, so the sweep's prompts (the listed length and the
-        # one or two below it, by the tokenizer) need the finals captured two
-        # tokens either side of each listed length, not one (with one,
-        # 6 of 128 finals at 64K and 1 at 16K ran eagerly, 4 to 13 s each).
-        TT_V41_TRACE_PREFILL_SLACK: "2"
-        # The streaming detokenizer primed with the prompt's last 16 ids
-        # only: vLLM primes
-        # tokenizers' DecodeStream with the whole prompt and the stream's
-        # first step decodes it twice, 0.26 us an id, in the API server's
-        # output loop before any of a step's outputs is streamed; under the
-        # final step a cohort's 32 first tokens paid it 32 times in a row,
-        # 9.7 s at 1M, while the engine decoded on. The
-        # plugin's general entry point installs the bounded stream; at
-        # least 4 (a character's ids), the text emitted unchanged.
-        TT_DETOK_PRIME_TOKENS: "16"
-        # The prefill call's host copies in one dispatch round each
-        # (bit for bit): a request's state reset (40
-        # zero-fills of the window carries) and each chunk's staging (the
-        # token ids, the Engram inputs and the position inputs) as one
-        # ttnn.copy_host_to_device_tensors instead of ~55 single copies.
-        TT_V41_PREFILL_HOST_BATCH: "1"
-        # A request's window carries and DSpark rings zeroed on device from one
-        # persistent zero tensor a shape (bit for bit): the
-        # host upload of ~6 MB of zero pages to 32 chips was 23 ms a request as
-        # one batch under TT_METAL_MESH_WRITE_INLINE (the batch runs on the calling
-        # thread, device after device); on device it is 2 to 3 ms.
-        TT_V41_PREFILL_RESET_DEVICE: "1"
-        # The candidate index source's selection bounded at each query's pin
-        # instead of the additive visibility mask (bit for bit
-        # on the composed tree): no ratio-1 mask build and no row-major
-        # add on the chunks of the score buckets over 32K.
-        TT_V41_PREFILL_INDEX_BOUND: "1"
+        TT_V41_EXPERT_DTYPE: "bfp8"
+        TT_V41_ENGRAM_MMAP: "1"
+        TT_V41_CHUNK: "5120"
+        TT_V41_PP4_WARMUP: "1"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
-        # See max_context: point 11's prompt plus the chat template plus the
-        # 128 output tokens is 4 tokens past max_position_embeddings.
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
       override_tt_config:
-        # The implementation's fabric: 2D torus on both axes (Ring on SP and
-        # TP) with the packet payload its collectives are sized for; names
-        # the vllm-tt-plugin patches of the bringup add.
-        fabric_config: FABRIC_2D_TORUS_XY
+        fabric_config: FABRIC_2D
         fabric_router_max_payload_size: 14400
-        # The decode capture, the joins' captures (one per prefill state and
-        # slot; the short chunk's state at one width) and the prefill captures
-        # of TT_V41_TRACE_PREFILL_LENGTHS (one per chunk per length, on the
-        # short chunk's state for the lengths that fit it).
-        # 3 GiB with the speculative round: its warm-up
-        # captures a round per user index and draft count (16 vd: variants
-        # of ~40 MB) and the plain one-slot step per user index beside the
-        # 32-slot step, after which the per-length prefill captures overran
-        # the 2 GiB region of the plain configuration.
-        trace_region_size: 3221225472  # 3 * 1024 * 1024 * 1024
-        # The decode step samples on device (ttnn.sampling over each row's
-        # top-128 candidates) and returns token ids: the host sampler over
-        # 32 x 129,280 logits took ~100 ms of every step.
-        sample_on_device_mode: decode_only
+        # eager: the PP4 generator replays no captures yet
+        trace_mode: none
       vllm_args:
-        # Chunked prefill: one 5,120-token chunk of one
-        # request per prefill step (the scheduler keeps the chunks aligned),
-        # so a wave's 32 prompts prefill one after another and every chunk
-        # replays a generic capture.
+        # a whole prompt in one prefill call: the PP4 generator prefills from position 0 only
         max_num_batched_tokens: "10240"
-        # The checkpoint's quantization_config describes its fp8 / fp4 weights,
-        # which the TT implementation dequantizes itself; without this vLLM
-        # would treat the model as fp8-quantized.
         hf-overrides: '{"quantization_config": null}'
-        # The model-owned speculative round: vLLM schedules the
-        # drafts the model proposed (take_draft_token_ids) and ingests the
-        # round's ragged accepted counts; the plugin accepts this config and
-        # no other (vllm_tt_plugin.config.MODEL_OWNED_SPEC). The token count
-        # must equal TT_V41_SPEC.
-        speculative-config: '{"method": "custom_class", "model": "vllm_tt_plugin.model_owned_spec", "num_speculative_tokens": 3}'
-        # The checkpoint ships a prompt encoder (encoding/encoding.py), not a
-        # chat template; the plugin's template renders its text-only chat and
-        # thinking formats (tools and images are not rendered).
-        # (vllm_args are not variable-expanded: the path is this host's.)
-        chat-template: "/home/ttuser/src/vllm-tt-plugin/src/vllm_tt_plugin/chat_templates/deepseek_v41.jinja"
+        chat-template: "/home/ttuser/src/pp4/vllm-tt-plugin/src/vllm_tt_plugin/chat_templates/deepseek_v41.jinja"
   # Milestone-0: FUNCTIONAL, not EXPERIMENTAL. required_target_tiers is EMPTY at
   # EXPERIMENTAL, and evals_enforced reuses the same signal, so an EXPERIMENTAL
   # model can fail every performance target AND every accuracy eval and still be
