@@ -396,6 +396,9 @@ templates:
         TT_V41_PP4_WARMUP: "1"
         TT_V41_PP4_DECODE_TRACE: "1"
         TT_V41_PREFILL_SLOTS: "2"
+        # candidate-crossing branch: the shared bfp8 weight cache is read only (the stage build refuses a layer it
+        # lacks and touches no layer marker; tests/v41/mapping_pp4_support.PP4Stage)
+        V41_PP4_WEIGHT_CACHE_READ_ONLY: "1"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
