@@ -371,14 +371,14 @@ templates:
       perf_targets_map:
         functional: 1.0
       max_concurrency: 32
-      # candidate crossing: the
-      # long points measured here, past the candidate budget (16,384
-      # source-20 rows), now that the PP4 pipeline carries the candidate list
-      # across a stage boundary: points 5-8 and 16-19, up to 131,072 tokens.
-      # 27 chunks of 5,120 hold the longest prompt, the chat template's tokens
-      # and 128 outputs. For measurement on this branch, not declared.
-      max_context: 138240
-      max_tokens_all_users_override: 4423680  # 32 * 138240
+      # The sweep's points up to
+      # 262,144 tokens (1-9 and 12-20), served on the tree that carries the
+      # candidate list and the delta crossings (tt-metal
+      # 7a5cf4fd88d), where 32 residents decode up to 491,520 tokens a slot.
+      # 52 chunks of 5,120 hold the longest prompt, the chat template's tokens
+      # and 128 outputs (262,276).
+      max_context: 266240
+      max_tokens_all_users_override: 8519680  # 32 * 266240
       default_impl: true
       tensor_cache_timeout: 3600.0
       env_vars:
@@ -387,7 +387,7 @@ templates:
         MESH_DEVICE: "(4,8)"
         # The generator: tt/v41/generator_vllm_pp4.DeepseekV41PP4ForCausalLM, registered for the
         # model's architecture by the plugin's EXTRA_MODELS_DIR (vllm_metadata.json there).
-        EXTRA_MODELS_DIR: "/home/ttuser/src/pp4-cc/extra-models"
+        EXTRA_MODELS_DIR: "/home/ttuser/src/pp4-sw/extra-models"
         TT_V41_CHECKPOINT: "/data/huggingface/hub/models--deepseek-ai--DeepSeek-V4.1-Flash/snapshots/dba1be0a40aa45a94ad051997016db3960a90277"
         TT_V41_WEIGHT_CACHE: "/data2/v41-ttnn-cache"
         TT_V41_EXPERT_DTYPE: "bfp8"
@@ -399,6 +399,9 @@ templates:
         # candidate-crossing branch: the shared bfp8 weight cache is read only (the stage build refuses a layer it
         # lacks and touches no layer marker; tests/v41/mapping_pp4_support.PP4Stage)
         V41_PP4_WEIGHT_CACHE_READ_ONLY: "1"
+        # the boundary crossings in their delta form (the rows a chunk or step wrote, into the consuming
+        # stage's replica; tests/v41/pp4_pipeline.py on tt-metal 17ada542565), the tree's default, stated
+        V41_PP4_CROSSING: "delta"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
@@ -410,9 +413,9 @@ templates:
         trace_region_size: 536870912  # 512 MiB, what the 32-slot stage captures were measured in
       vllm_args:
         # a whole prompt in one prefill call: the PP4 generator prefills from position 0 only
-        max_num_batched_tokens: "138240"
+        max_num_batched_tokens: "266240"
         hf-overrides: '{"quantization_config": null}'
-        chat-template: "/home/ttuser/src/pp4-cc/vllm-tt-plugin/src/vllm_tt_plugin/chat_templates/deepseek_v41.jinja"
+        chat-template: "/home/ttuser/src/pp4-sw/vllm-tt-plugin/src/vllm_tt_plugin/chat_templates/deepseek_v41.jinja"
   # Milestone-0: FUNCTIONAL, not EXPERIMENTAL. required_target_tiers is EMPTY at
   # EXPERIMENTAL, and evals_enforced reuses the same signal, so an EXPERIMENTAL
   # model can fail every performance target AND every accuracy eval and still be
