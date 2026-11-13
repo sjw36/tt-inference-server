@@ -390,13 +390,16 @@ templates:
         EXTRA_MODELS_DIR: "/home/ttuser/src/pp4-sw/extra-models"
         TT_V41_CHECKPOINT: "/data/huggingface/hub/models--deepseek-ai--DeepSeek-V4.1-Flash/snapshots/dba1be0a40aa45a94ad051997016db3960a90277"
         TT_V41_WEIGHT_CACHE: "/data2/v41-ttnn-cache"
-        TT_V41_EXPERT_DTYPE: "bfp8"
+        # bfp4 routed experts, the baseline configuration:
+        # the shared cache
+        # real-20e41385b3a0e51f5872-mesh2x4, 40 layers, read only (V41_PP4_WEIGHT_CACHE_READ_ONLY below)
+        TT_V41_EXPERT_DTYPE: "bfp4"
         TT_V41_ENGRAM_MMAP: "1"
         TT_V41_CHUNK: "5120"
         TT_V41_PP4_WARMUP: "1"
         TT_V41_PP4_DECODE_TRACE: "1"
         TT_V41_PREFILL_SLOTS: "2"
-        # candidate-crossing branch: the shared bfp8 weight cache is read only (the stage build refuses a layer it
+        # the shared weight cache is read only (the stage build refuses a layer it
         # lacks and touches no layer marker; tests/v41/mapping_pp4_support.PP4Stage)
         V41_PP4_WEIGHT_CACHE_READ_ONLY: "1"
         # the boundary crossings in their delta form (the rows a chunk or step wrote, into the consuming
