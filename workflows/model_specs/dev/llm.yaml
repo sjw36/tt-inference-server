@@ -405,6 +405,15 @@ templates:
         # the boundary crossings in their delta form (the rows a chunk or step wrote, into the consuming
         # stage's replica; tests/v41/pp4_pipeline.py on tt-metal 17ada542565), the tree's default, stated
         V41_PP4_CROSSING: "delta"
+        # expert replicas:
+        # each chip's twelve most-selected routed experts replicated on the other chip of its column, every layer, the
+        # step choosing the less loaded home (exact)
+        V41_EP_REPLICAS: "partner12"
+        # the routing setup as one program on the index tiles' all-gather (the choice, bincount and cumsum)
+        V41_EP_ROUTE_OFFSETS: "1"
+        # the routed expert FFN on the pipelined reader, the up weights on the second NoC (argmax-equal)
+        V41_EP_FFN_READER: "pipe"
+        V41_EP_FFN_NOC: "split"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
