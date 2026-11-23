@@ -420,6 +420,10 @@ templates:
         TT_V41_PP4_PREFILL_WAVE: "1"
         TT_V41_PP4_PREFILL_LENGTHS: "1028,2052,4100,8195,8196,8197,16387,16388,16389,65539,65540,65541"
         TT_SCHED_PREFILL_WAVE: "32"
+        # the served four-microbatch overlap:
+        # four decode groups, one a pipeline stage, vLLM's batch queue four deep, a group a decode call
+        TT_V41_PP4_DECODE_GROUPS: "1"
+        TT_SCHED_DECODE_GROUPS: "4"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
