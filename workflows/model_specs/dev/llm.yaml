@@ -387,7 +387,7 @@ templates:
         MESH_DEVICE: "(4,8)"
         # The generator: tt/v41/generator_vllm_pp4.DeepseekV41PP4ForCausalLM, registered for the
         # model's architecture by the plugin's EXTRA_MODELS_DIR (vllm_metadata.json there).
-        EXTRA_MODELS_DIR: "/home/ttuser/src/pp4-so/extra-models"
+        EXTRA_MODELS_DIR: "/home/ttuser/src/pp4-ds/extra-models"
         TT_V41_CHECKPOINT: "/data/huggingface/hub/models--deepseek-ai--DeepSeek-V4.1-Flash/snapshots/dba1be0a40aa45a94ad051997016db3960a90277"
         TT_V41_WEIGHT_CACHE: "/data2/v41-ttnn-cache"
         # bfp4 routed experts, the baseline configuration:
@@ -437,7 +437,7 @@ templates:
         # a whole prompt in one prefill call: the PP4 generator prefills from position 0 only
         max_num_batched_tokens: "266240"
         hf-overrides: '{"quantization_config": null}'
-        chat-template: "/home/ttuser/src/pp4-so/vllm-tt-plugin/src/vllm_tt_plugin/chat_templates/deepseek_v41.jinja"
+        chat-template: "/home/ttuser/src/pp4-ds/vllm-tt-plugin/src/vllm_tt_plugin/chat_templates/deepseek_v41.jinja"
   # Milestone-0: FUNCTIONAL, not EXPERIMENTAL. required_target_tiers is EMPTY at
   # EXPERIMENTAL, and evals_enforced reuses the same signal, so an EXPERIMENTAL
   # model can fail every performance target AND every accuracy eval and still be
