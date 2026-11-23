@@ -428,7 +428,8 @@ templates:
         # on stage 3 (each TP chip's fp32 top-32, the 128 candidates read with the step), a sampled row drawn on the host
         # from spec_sample.served_probs' law over them (tt/v41/exact_sampler.py), a greedy row their fp32 top-1
         TT_V41_PP4_SAMPLE_ON_DEVICE: "1"
-        V41_SAMPLER: "exact"
+        # the control arm: ttnn.sampling's ids for every row instead (the kernel's law, its bf16 argmax on greedy rows)
+        V41_SAMPLER: "kernel"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
