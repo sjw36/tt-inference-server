@@ -414,6 +414,12 @@ templates:
         # the routed expert FFN on the pipelined reader, the up weights on the second NoC (argmax-equal)
         V41_EP_FFN_READER: "pipe"
         V41_EP_FFN_NOC: "split"
+        # the prefill wave: one capture per (stage, chunk start, chunk length) of the
+        # prompt lengths listed, as the server sees them (AIPerf's input length plus the chat template's four tokens);
+        # any other length runs the serial eager prefill. The plugin admits whole prompts together, up to 32 a step.
+        TT_V41_PP4_PREFILL_WAVE: "1"
+        TT_V41_PP4_PREFILL_LENGTHS: "1028,2052,4100,8195,8196,8197,16387,16388,16389,65539,65540,65541"
+        TT_SCHED_PREFILL_WAVE: "32"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
@@ -422,7 +428,7 @@ templates:
         fabric_router_max_payload_size: 14400
         # each stage's decode step captured in the generator's warm-up and replayed (TT_V41_PP4_DECODE_TRACE)
         trace_mode: decode_only
-        trace_region_size: 536870912  # 512 MiB, what the 32-slot stage captures were measured in
+        trace_region_size: 1073741824  # 1 GiB: the decode captures and the prefill wave's geometries a stage (prefill-wave's f73bc95a)
       vllm_args:
         # a whole prompt in one prefill call: the PP4 generator prefills from position 0 only
         max_num_batched_tokens: "266240"
