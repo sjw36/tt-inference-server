@@ -424,6 +424,11 @@ templates:
         # four decode groups, one a pipeline stage, vLLM's batch queue four deep, a group a decode call
         TT_V41_PP4_DECODE_GROUPS: "1"
         TT_SCHED_DECODE_GROUPS: "4"
+        # the device sampler: the decode step sampled
+        # on stage 3 (each TP chip's fp32 top-32, the 128 candidates read with the step), a sampled row drawn on the host
+        # from spec_sample.served_probs' law over them (tt/v41/exact_sampler.py), a greedy row their fp32 top-1
+        TT_V41_PP4_SAMPLE_ON_DEVICE: "1"
+        V41_SAMPLER: "exact"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
@@ -432,6 +437,8 @@ templates:
         fabric_router_max_payload_size: 14400
         # each stage's decode step captured in the generator's warm-up and replayed (TT_V41_PP4_DECODE_TRACE)
         trace_mode: decode_only
+        # the decode rows sampled on the device; prefill rows (a call's first tokens) on vLLM's host sampler
+        sample_on_device_mode: decode_only
         trace_region_size: 1073741824  # 1 GiB: the decode captures and the prefill wave's geometries a stage (prefill-wave's f73bc95a)
       vllm_args:
         # a whole prompt in one prefill call: the PP4 generator prefills from position 0 only
