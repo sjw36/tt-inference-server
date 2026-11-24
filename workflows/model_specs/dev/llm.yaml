@@ -424,12 +424,14 @@ templates:
         # four decode groups, one a pipeline stage, vLLM's batch queue four deep, a group a decode call
         TT_V41_PP4_DECODE_GROUPS: "1"
         TT_SCHED_DECODE_GROUPS: "4"
-        # the device sampler: the decode step sampled
-        # on stage 3 (each TP chip's fp32 top-32, the 128 candidates read with the step), a sampled row drawn on the host
-        # from spec_sample.served_probs' law over them (tt/v41/exact_sampler.py), a greedy row their fp32 top-1
+        # the device sampler:
+        # the decode step sampled on stage 3, the kernel's law: ttnn.sampling's ids over each TP chip's bf16
+        # top-32 for every row, a greedy row their bf16 top-1 (V41_SAMPLER=exact, the arm 157faa1f, is the exact law)
         TT_V41_PP4_SAMPLE_ON_DEVICE: "1"
-        # the control arm: ttnn.sampling's ids for every row instead (the kernel's law, its bf16 argmax on greedy rows)
         V41_SAMPLER: "kernel"
+        # the plugin's prompt-array fix (vllm-tt-plugin e018321):
+        # each request's prompt ids kept as an int32 array, so re-adding a decode group copies an array, not a list
+        TT_SCHED_PROMPT_ARRAY: "1"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
