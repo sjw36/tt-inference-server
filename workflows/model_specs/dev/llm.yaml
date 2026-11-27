@@ -432,6 +432,15 @@ templates:
         # the plugin's prompt-array fix (vllm-tt-plugin e018321):
         # each request's prompt ids kept as an int32 array, so re-adding a decode group copies an array, not a list
         TT_SCHED_PROMPT_ARRAY: "1"
+        # the decode's index ops bounded to the live context, exact (declared in
+        # tt-metal 5780ef3b87f): the dense top-k, the dense score and the candidate source's
+        # score bounded to each row's visible prefix, the bounded mask dropped, a ratio's mask built only where read, the
+        # bounded top-k's selection in the full-width call's order, every user's candidate rows scored and ranked at once
+        V41_DECODE_INDEX_BOUND: "all"
+        V41_DECODE_INDEX_MASK: "drop"
+        V41_DECODE_STAGE_MASKS: "read"
+        V41_DECODE_INDEX_ORDER: "merge"
+        V41_DECODE_CANDIDATE_BATCH: "users"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
