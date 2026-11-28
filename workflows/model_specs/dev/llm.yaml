@@ -441,6 +441,18 @@ templates:
         V41_DECODE_STAGE_MASKS: "read"
         V41_DECODE_INDEX_ORDER: "merge"
         V41_DECODE_CANDIDATE_BATCH: "users"
+        # the composition, exact (declared
+        # in tt-metal 674bfc3f897): the decode SDPA on the chip's own heads, the mHC projection's TP sum as a
+        # gather, the head concat folded into the QDQ, one dispatch round for the staging, mesh writes on the calling
+        # thread, and the MoE's post-combine reduce split over the embedding with its reads batched a token behind.
+        # V41_DECODE_MOE_RS stays unset
+        V41_DECODE_SDPA: "local"
+        V41_MHC_TP_SUM: "gather"
+        V41_DECODE_CONCAT: "qdq"
+        V41_DECODE_STAGE_BATCH: "1"
+        TT_METAL_MESH_WRITE_INLINE: "1"
+        V41_DECODE_PCR_SPLIT: "5"
+        V41_DECODE_PCR_BATCH: "1"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
