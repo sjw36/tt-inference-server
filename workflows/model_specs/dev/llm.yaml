@@ -453,6 +453,11 @@ templates:
         TT_METAL_MESH_WRITE_INLINE: "1"
         V41_DECODE_PCR_SPLIT: "5"
         V41_DECODE_PCR_BATCH: "1"
+        # the call gap's two plugin switches (declared in
+        # vllm-tt-plugin 0b365cc): vLLM's per-call copy of every running request's token ids skipped, and each
+        # request's block ids kept as arrays, so a group's re-add copies arrays
+        TT_SCHED_SKIP_ALL_TOKEN_IDS: "1"
+        TT_SCHED_BLOCK_ARRAY: "1"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
