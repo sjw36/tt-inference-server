@@ -458,6 +458,14 @@ templates:
         # request's block ids kept as arrays, so a group's re-add copies arrays
         TT_SCHED_SKIP_ALL_TOKEN_IDS: "1"
         TT_SCHED_BLOCK_ARRAY: "1"
+        # the prefill wave's host work: a wave's next host chunks
+        # built ahead and its carries queued with no host drain; stage 2's index work:
+        # every user's candidate source selected at once, and a stage step's index masks built lazily (its own
+        # key; the declared V41_DECODE_STAGE_MASKS does not reach the PP4 stage decoder)
+        V41_PP4_WAVE_PREP: "ahead"
+        V41_PP4_WAVE_CARRY: "queued"
+        V41_DECODE_SOURCE_BATCH: "users"
+        V41_PP4_STAGE_MASKS: "read"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
