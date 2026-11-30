@@ -466,6 +466,11 @@ templates:
         V41_PP4_WAVE_CARRY: "queued"
         V41_DECODE_SOURCE_BATCH: "users"
         V41_PP4_STAGE_MASKS: "read"
+        # the bfp8 rows: the decode pool's and the prefill states' compressed
+        # KV rows in sparse_sdpa's BFP8_ROWS half-tiles, a bfp8 state joining the pool as a copy; the index keys
+        # stay bf16 (TT_V41_POOL_INDEX_FORMAT and TT_V41_STATE_INDEX_FORMAT unset)
+        TT_V41_POOL_KV_FORMAT: "bfp8_rows"
+        TT_V41_KV_FORMAT: "bfp8_rows"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
