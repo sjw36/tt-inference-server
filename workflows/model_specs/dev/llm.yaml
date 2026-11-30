@@ -471,6 +471,9 @@ templates:
         # stay bf16 (TT_V41_POOL_INDEX_FORMAT and TT_V41_STATE_INDEX_FORMAT unset)
         TT_V41_POOL_KV_FORMAT: "bfp8_rows"
         TT_V41_KV_FORMAT: "bfp8_rows"
+        # a cohort's first tokens held until its whole prefill is done, then decoded together, admission held while a
+        # cohort decodes (vllm-tt-plugin a2c6470)
+        TT_SCHED_COHORT_FIRST: "all"
         HF_HUB_OFFLINE: "1"
         TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES: "0"
         VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
