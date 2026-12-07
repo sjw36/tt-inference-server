@@ -394,6 +394,9 @@ templates:
         # the shared cache
         # real-20e41385b3a0e51f5872-mesh2x4, 40 layers, read only (V41_PP4_WEIGHT_CACHE_READ_ONLY below)
         TT_V41_EXPERT_DTYPE: "bfp4"
+        # vLLM's streaming detokenizer primed with the prompt's last 16 ids, not the whole prompt
+        # (dropped by 058f7948); the plugin's entry point installs the shim
+        TT_DETOK_PRIME_TOKENS: "16"
         TT_V41_ENGRAM_MMAP: "1"
         TT_V41_CHUNK: "5120"
         TT_V41_PP4_WARMUP: "1"
