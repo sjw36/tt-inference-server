@@ -400,6 +400,8 @@ templates:
         # the TP exchanges of SkOut and SkMoeTail sent as the live rows 0-15 (exact;
         # see V41_L1I_XTRIM below)
         V41_L1I_XTRIM: "16"
+        # SkOut's hub receive area in DRAM (stage-kernel), for the ring below
+        V41_SK_OUT_RECV_DRAM: "1"
         TT_V41_ENGRAM_MMAP: "1"
         TT_V41_CHUNK: "5120"
         TT_V41_PP4_WARMUP: "1"
@@ -491,6 +493,8 @@ templates:
         # the decode rows sampled on the device; prefill rows (a call's first tokens) on vLLM's host sampler
         sample_on_device_mode: decode_only
         trace_region_size: 1610612736  # 1.5 GiB (the 256K geometries); was 1 GiB: the decode captures and the prefill wave's geometries a stage (prefill-wave's f73bc95a)
+        # the kernel config ring 144 KB (stage-kernel; mem-headroom)
+        worker_l1_size: 1384448
       vllm_args:
         # a whole prompt in one prefill call: the PP4 generator prefills from position 0 only
         max_num_batched_tokens: "266240"
