@@ -397,6 +397,9 @@ templates:
         # vLLM's streaming detokenizer primed with the prompt's last 16 ids, not the whole prompt
         # (dropped by 058f7948); the plugin's entry point installs the shim
         TT_DETOK_PRIME_TOKENS: "16"
+        # the TP exchanges of SkOut and SkMoeTail sent as the live rows 0-15 (exact;
+        # see V41_L1I_XTRIM below)
+        V41_L1I_XTRIM: "16"
         TT_V41_ENGRAM_MMAP: "1"
         TT_V41_CHUNK: "5120"
         TT_V41_PP4_WARMUP: "1"
