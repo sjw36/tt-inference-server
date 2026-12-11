@@ -402,6 +402,8 @@ templates:
         V41_L1I_XTRIM: "16"
         # SkOut's hub receive area in DRAM (stage-kernel), for the ring below
         V41_SK_OUT_RECV_DRAM: "1"
+        # the Engram's stacked stats (B1+C) at decode size only (32 rows a chip)
+        V41_ENGRAM_B1C: "32"
         TT_V41_ENGRAM_MMAP: "1"
         TT_V41_CHUNK: "5120"
         TT_V41_PP4_WARMUP: "1"
