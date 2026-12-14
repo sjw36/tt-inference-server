@@ -377,8 +377,8 @@ templates:
       # 7a5cf4fd88d), where 32 residents decode up to 491,520 tokens a slot.
       # 52 chunks of 5,120 hold the longest prompt, the chat template's tokens
       # and 128 outputs (262,276).
-      max_context: 266240
-      max_tokens_all_users_override: 8519680  # 32 * 266240
+      max_context: 1049600  # 205 chunks of 5,120
+      max_tokens_all_users_override: 33587200  # 32 * 1049600
       default_impl: true
       tensor_cache_timeout: 3600.0
       env_vars:
@@ -400,8 +400,6 @@ templates:
         # the TP exchanges of SkOut and SkMoeTail sent as the live rows 0-15 (exact;
         # see V41_L1I_XTRIM below)
         V41_L1I_XTRIM: "16"
-        # SkOut's hub receive area in DRAM (stage-kernel), for the ring below
-        V41_SK_OUT_RECV_DRAM: "1"
         # the Engram's stacked stats (B1+C) at decode size only (32 rows a chip)
         V41_ENGRAM_B1C: "32"
         TT_V41_ENGRAM_MMAP: "1"
@@ -495,11 +493,9 @@ templates:
         # the decode rows sampled on the device; prefill rows (a call's first tokens) on vLLM's host sampler
         sample_on_device_mode: decode_only
         trace_region_size: 1610612736  # 1.5 GiB (the 256K geometries); was 1 GiB: the decode captures and the prefill wave's geometries a stage (prefill-wave's f73bc95a)
-        # the kernel config ring 144 KB (stage-kernel; mem-headroom)
-        worker_l1_size: 1384448
       vllm_args:
         # a whole prompt in one prefill call: the PP4 generator prefills from position 0 only
-        max_num_batched_tokens: "266240"
+        max_num_batched_tokens: "1049600"
         hf-overrides: '{"quantization_config": null}'
         chat-template: "/home/ttuser/src/pp4-ds/vllm-tt-plugin/src/vllm_tt_plugin/chat_templates/deepseek_v41.jinja"
   # Milestone-0: FUNCTIONAL, not EXPERIMENTAL. required_target_tiers is EMPTY at
