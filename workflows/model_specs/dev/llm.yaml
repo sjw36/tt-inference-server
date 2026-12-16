@@ -428,7 +428,7 @@ templates:
         # prompt lengths listed, as the server sees them (AIPerf's input length plus the chat template's four tokens);
         # any other length runs the serial eager prefill. The plugin admits whole prompts together, up to 32 a step.
         TT_V41_PP4_PREFILL_WAVE: "1"
-        TT_V41_PP4_PREFILL_LENGTHS: "1028,2052,4100,8195,8196,8197,16387,16388,16389,65539,65540,65541,262147,262148,262149"  # 256K on the wave
+        TT_V41_PP4_PREFILL_LENGTHS: "1028,2052,4100,8195,8196,8197,16387,16388,16389,32771,32772,32773,65539,65540,65541,131075,131076,131077,262147,262148,262149"  # 256K on the wave; 32K and 128K
         TT_SCHED_PREFILL_WAVE: "32"
         # the served four-microbatch overlap:
         # four decode groups, one a pipeline stage, vLLM's batch queue four deep, a group a decode call
