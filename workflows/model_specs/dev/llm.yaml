@@ -501,7 +501,7 @@ templates:
         # a whole prompt in one prefill call: the PP4 generator prefills from position 0 only
         max_num_batched_tokens: "266240"
         hf-overrides: '{"quantization_config": null}'
-        chat-template: "/home/ttuser/src/pp4-ds/vllm-tt-plugin/src/vllm_tt_plugin/chat_templates/deepseek_v41.jinja"
+        chat-template: "/home/ttuser/src/pp4-swp/vllm-tt-plugin/src/vllm_tt_plugin/chat_templates/deepseek_v41.jinja"  # the template of the served plugin clone (vllm-tt-plugin 4da7210, multi-turn rendering corrected); was a2c6470's copy
   # Milestone-0: FUNCTIONAL, not EXPERIMENTAL. required_target_tiers is EMPTY at
   # EXPERIMENTAL, and evals_enforced reuses the same signal, so an EXPERIMENTAL
   # model can fail every performance target AND every accuracy eval and still be
