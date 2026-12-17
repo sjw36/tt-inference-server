@@ -380,7 +380,7 @@ templates:
       max_context: 1049600  # 205 chunks of 5,120
       max_tokens_all_users_override: 33587200  # 32 * 1049600
       default_impl: true
-      tensor_cache_timeout: 3600.0
+      tensor_cache_timeout: 9000.0  # the bench health wait; the load with 512K and 1M on the wave is about 5,700 s
       env_vars:
         # The (4,8) RELAXED mesh, Linear collectives.
         TT_MESH_GRAPH_DESC_PATH: "${TT_METAL_HOME}/tt_metal/fabric/mesh_graph_descriptors/single_bh_galaxy_mesh_graph_descriptor.textproto"
@@ -426,7 +426,7 @@ templates:
         # prompt lengths listed, as the server sees them (AIPerf's input length plus the chat template's four tokens);
         # any other length runs the serial eager prefill. The plugin admits whole prompts together, up to 32 a step.
         TT_V41_PP4_PREFILL_WAVE: "1"
-        TT_V41_PP4_PREFILL_LENGTHS: "1028,2052,4100,8195,8196,8197,16387,16388,16389,65539,65540,65541,262147,262148,262149"  # 256K on the wave
+        TT_V41_PP4_PREFILL_LENGTHS: "1028,2052,4100,8195,8196,8197,16387,16388,16389,65539,65540,65541,262147,262148,262149,524291,524292,524293,1048451,1048452,1048453"  # 512K and 1M on the wave, with V41_PP4_WAVE_SHARED_OUT=1  # 256K on the wave
         TT_SCHED_PREFILL_WAVE: "32"
         # the served four-microbatch overlap:
         # four decode groups, one a pipeline stage, vLLM's batch queue four deep, a group a decode call
@@ -492,7 +492,7 @@ templates:
         trace_mode: decode_only
         # the decode rows sampled on the device; prefill rows (a call's first tokens) on vLLM's host sampler
         sample_on_device_mode: decode_only
-        trace_region_size: 1610612736  # 1.5 GiB (the 256K geometries); was 1 GiB: the decode captures and the prefill wave's geometries a stage (prefill-wave's f73bc95a)
+        trace_region_size: 2952790016  # 2.75 GiB (512K and 1M on the wave, 225 geometries a stage); was 1.5 GiB (the 256K geometries); was 1 GiB: the decode captures and the prefill wave's geometries a stage
       vllm_args:
         # a whole prompt in one prefill call: the PP4 generator prefills from position 0 only
         max_num_batched_tokens: "1049600"
